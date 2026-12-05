@@ -49,6 +49,8 @@ services:
         condition: service_healthy
       db-migrate:
         condition: service_completed_successfully
+      payment-stub:
+        condition: service_healthy
     environment:
       CORE_WRITE_DSN: postgres://app_bot:${BOT_PASSWORD:?Set BOT_PASSWORD in the environment or .env file}@postgres:5432/${POSTGRES_DB:-fastorder}?sslmode=disable
       CORE_READ_DSN: postgres://app_bot:${BOT_PASSWORD:?Set BOT_PASSWORD in the environment or .env file}@postgres:5432/${POSTGRES_DB:-fastorder}?sslmode=disable
@@ -63,6 +65,11 @@ services:
     environment:
       PAYMENT_WEBHOOK_URL: http://core:8080/v1/payments/webhook
       PAYMENT_DELAY_SEC: ${PAYMENT_DELAY_SEC:-15}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   bot:
     build:

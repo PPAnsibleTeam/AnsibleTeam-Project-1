@@ -15,11 +15,13 @@ import (
 
 type OrderRepository struct {
 	write *pgxpool.Pool
+	read  *sqlcgen.Queries
 }
 
 func NewOrderRepository(pools Pools) *OrderRepository {
 	return &OrderRepository{
 		write: pools.Write,
+		read:  sqlcgen.New(pools.Read),
 	}
 }
 
@@ -66,6 +68,26 @@ func (r *OrderRepository) Create(ctx context.Context, telegramID int64, order en
 	}
 
 	return orderID, nil
+}
+
+func (r *OrderRepository) ListCompleted(ctx context.Context, telegramID int64) ([]entity.Order, error) {
+	rows, err := r.read.ListCompletedOrders(ctx, telegramID)
+	if err != nil {
+		return nil, fmt.Errorf("list completed orders: %w", err)
+	}
+
+	orders := make([]entity.Order, 0, len(rows))
+	for _, row := range rows {
+		orders = append(orders, entity.Order{
+			ID:        row.OrderID,
+			Status:    entity.OrderStatusCompleted,
+			Address:   entity.Address{Name: row.AddressName},
+			Total:     row.OrderTotal,
+			CreatedAt: row.OrderInsdt.Time,
+		})
+	}
+
+	return orders, nil
 }
 
 func (r *OrderRepository) CancelLast(ctx context.Context, telegramID int64) (bool, error) {

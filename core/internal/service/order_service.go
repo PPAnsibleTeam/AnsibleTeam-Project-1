@@ -74,6 +74,10 @@ func (s *OrderService) Create(ctx context.Context, telegramID, addressID int64, 
 	return order, s.payment.PayURL(order.ID), nil
 }
 
+func (s *OrderService) ListCompleted(ctx context.Context, telegramID int64) ([]entity.Order, error) {
+	return s.orders.ListCompleted(ctx, telegramID)
+}
+
 func (s *OrderService) CancelLast(ctx context.Context, telegramID int64) (bool, error) {
 	return s.orders.CancelLast(ctx, telegramID)
 }

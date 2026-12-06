@@ -4,7 +4,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"time"
 
 	"fastorder/internal/dto"
 	"fastorder/internal/entity"
@@ -61,17 +60,32 @@ func (oc *OrderController) Create(c *gin.Context) {
 }
 
 func (oc *OrderController) List(c *gin.Context) {
-	c.JSON(http.StatusOK, dto.OrdersResponse{
-		Orders: []dto.Order{
-			{
-				OrderID:   1,
-				Status:    entity.OrderStatusCompleted,
-				CreatedAt: time.Date(2026, 12, 10, 12, 34, 56, 0, time.UTC),
-				Address:   "Kremlevskaya, 18",
-				Total:     1747,
-			},
-		},
-	})
+	telegramID, ok := telegramIDFromQuery(c)
+	if !ok {
+		return
+	}
+
+	orders, err := oc.service.ListCompleted(c.Request.Context(), telegramID)
+	if err != nil {
+		slog.Error("list completed orders", "telegram_id", telegramID, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+		return
+	}
+
+	resp := dto.OrdersResponse{
+		Orders: make([]dto.Order, 0, len(orders)),
+	}
+	for _, order := range orders {
+		resp.Orders = append(resp.Orders, dto.Order{
+			OrderID:   order.ID,
+			Status:    order.Status,
+			CreatedAt: order.CreatedAt,
+			Address:   order.Address.Name,
+			Total:     order.Total,
+		})
+	}
+
+	c.JSON(http.StatusOK, resp)
 }
 
 func (oc *OrderController) Cancel(c *gin.Context) {

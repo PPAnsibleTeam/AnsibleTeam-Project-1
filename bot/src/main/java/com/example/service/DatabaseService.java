@@ -2,6 +2,7 @@
 package com.example.service;
 
 import com.example.exception.AccessDeniedException;
+import com.example.exception.CreatingOrderException;
 import com.example.exception.DeletingOrderException;
 import com.example.request.OrderRequest;
 import com.example.response.*;
@@ -79,37 +80,30 @@ public class DatabaseService {
                 .retrieve()
                 .onStatus(
                         status -> status.value() == 400,
-                        response -> response.createException()
-                                .map(error -> new DeletingOrderException(
-                                        "Order not found for chat id " + chatId
-                                ))
+                        response -> response.createException().map(error -> new DeletingOrderException())
                 )
                 .bodyToMono(Void.class)
                 .toFuture();
     }
 
-    public CompletableFuture<PaymentResponse> sendOrder(
-            OrderRequest orderRequest,
-            Long chatId
-    ) {
-        log.info("chat_id={} order={}", chatId, orderRequest);
-
+    public CompletableFuture<PaymentResponse> sendOrder(OrderRequest orderRequest, Long chatId) {
         return client.post()
                 .uri("/orders?telegram_id={id}", chatId)
                 .bodyValue(orderRequest)
                 .retrieve()
+                .onStatus(
+                        status -> status.value() == 400,
+                        response -> response.createException().map(error -> new CreatingOrderException())
+                )
                 .bodyToMono(PaymentResponse.class)
                 .toFuture();
     }
 
     public CompletableFuture<OrdersResponse> getCompletableFeatureOrders(Long chatId) {
-        log.info("User {} getting orders", chatId);
-
         return client.get()
                 .uri("/orders?telegram_id={id}", chatId)
                 .retrieve()
                 .bodyToMono(OrdersResponse.class)
-                .doOnError(error -> log.warn("Cannot get orders", error))
                 .toFuture();
     }
 

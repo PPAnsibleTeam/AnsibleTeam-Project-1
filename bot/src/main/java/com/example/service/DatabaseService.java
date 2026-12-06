@@ -7,8 +7,7 @@ import com.example.request.OrderRequest;
 import com.example.response.*;
 import com.github.benmanes.caffeine.cache.Cache;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
@@ -17,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DatabaseService {
 
     private final WebClient client;
@@ -25,8 +25,6 @@ public class DatabaseService {
 
     private static final String CACHE_MENU = "MENU";
     private static final String CACHE_ADDRESS = "ADDRESS";
-
-    private final Logger logger = LoggerFactory.getLogger(DatabaseService.class);
 
     public CompletableFuture<MenuResponse> getCompletableFeatureMenu() {
         return getCachedData(
@@ -64,10 +62,10 @@ public class DatabaseService {
 
             future.whenComplete((response, error) -> {
                 if (error != null) {
-                    logger.error("{}", logMessage, error);
+                    log.error("{}", logMessage, error);
                     cache.asMap().remove(key, future);
                 } else {
-                    logger.info("{}", logMessage);
+                    log.info("{}", logMessage);
                 }
             });
 
@@ -94,7 +92,7 @@ public class DatabaseService {
             OrderRequest orderRequest,
             Long chatId
     ) {
-        logger.info("chat_id={} order={}", chatId, orderRequest);
+        log.info("chat_id={} order={}", chatId, orderRequest);
 
         return client.post()
                 .uri("/orders?telegram_id={id}", chatId)
@@ -105,18 +103,18 @@ public class DatabaseService {
     }
 
     public CompletableFuture<OrdersResponse> getCompletableFeatureOrders(Long chatId) {
-        logger.info("User {} getting orders", chatId);
+        log.info("User {} getting orders", chatId);
 
         return client.get()
                 .uri("/orders?telegram_id={id}", chatId)
                 .retrieve()
                 .bodyToMono(OrdersResponse.class)
-                .doOnError(error -> logger.warn("Cannot get orders", error))
+                .doOnError(error -> log.warn("Cannot get orders", error))
                 .toFuture();
     }
 
     public CompletableFuture<ReportResponse> getCompletableFutureReport(Long chatId) {
-        logger.info("User {} getting report", chatId);
+        log.info("User {} getting report", chatId);
 
         return client.get()
                 .uri("/report?telegram_id={id}", chatId)

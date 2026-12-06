@@ -2,13 +2,11 @@
 package com.example.service;
 
 import com.example.exception.AccessDeniedException;
-import com.example.exception.ErrorAlreadyProcessed;
 import com.example.formatter.KeyboardFormatter;
 import com.example.messages.ResponseMessage;
 import com.example.statehandler.SessionTracker;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.DeleteMessage;
@@ -25,14 +23,13 @@ import java.util.function.Consumer;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class BotAnswerService {
 
     private final KeyboardFormatter formatter;
     private final TelegramClient telegramClient;
     private final DatabaseService databaseService;
     private final RedisSessionService redisSessionService;
-
-    private final Logger logger = LoggerFactory.getLogger(BotAnswerService.class);
 
     public Message createAndGetNewMain(Long chatId) throws TelegramApiException {
         SendMessage sendMessage = SendMessage.builder()
@@ -256,18 +253,18 @@ public class BotAnswerService {
         } catch (TelegramApiException e) {
             if (e.getMessage() != null &&
                     e.getMessage().contains("message is not modified")) {
-                logger.debug("Telegram message already contains requested content");
+                log.debug("Telegram message already contains requested content");
                 return;
             }
 
-            logger.error("Cannot edit Telegram message", e);
+            log.error("Cannot edit Telegram message", e);
         }
     }
 
     private <T> void handleAsync(CompletableFuture<T> future, Consumer<T> action, Long chatId, int menuId) {
         future.thenAccept(action)
                 .exceptionally(error -> {
-                    logger.info("Error received {}", error.getMessage());
+                    log.info("Error received {}", error.getMessage());
                     Throwable cause = error.getCause();
 
                     if (cause instanceof AccessDeniedException) {

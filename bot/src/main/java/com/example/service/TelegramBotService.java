@@ -6,12 +6,10 @@ import com.example.config.BotConfig;
 import com.example.exception.NotQuantityMessageException;
 import com.example.messages.ResponseMessage;
 import com.example.request.OrderRequest;
-import com.example.response.ReportResponse;
 import com.example.statehandler.ChatState;
 import com.example.statehandler.SessionTracker;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.longpolling.interfaces.LongPollingUpdateConsumer;
 import org.telegram.telegrambots.longpolling.starter.SpringLongPollingBot;
@@ -21,10 +19,9 @@ import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.message.Message;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
-import java.util.concurrent.CompletableFuture;
-
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class TelegramBotService implements SpringLongPollingBot,
         LongPollingSingleThreadUpdateConsumer {
 
@@ -33,8 +30,6 @@ public class TelegramBotService implements SpringLongPollingBot,
     private final BotAnswerService botAnswerService;
     private final OrderMapper orderMapper;
     private final RedisSessionService redisSessionService;
-
-    private final Logger logger = LoggerFactory.getLogger(TelegramBotService.class);
 
     @Override
     public String getBotToken() {
@@ -57,23 +52,23 @@ public class TelegramBotService implements SpringLongPollingBot,
                 processUpdate(update, chatId);
             }
         } catch (TelegramApiException e) {
-            logger.error("Telegram API error", e);
+            log.error("Telegram API error", e);
         } catch (NotQuantityMessageException e) {
-            logger.info("User wrote bad message");
+            log.info("User wrote bad message");
         } catch (Exception e) {
-            logger.error("Error processing update", e);
+            log.error("Error processing update", e);
         }
     }
 
     private void processUpdate(Update update, Long chatId) throws TelegramApiException {
 
         SessionTracker session = redisSessionService.getSession(chatId);
-        logger.info("Received session from redis {}", session);
+        log.info("Received session from redis {}", session);
 
         if (session == null || session.getState() == null) {
-            logger.info("Session {} is empty", chatId);
+            log.info("Session {} is empty", chatId);
             initializeSession(chatId, update);
-            logger.info("Session {} was initialized", chatId);
+            log.info("Session {} was initialized", chatId);
             return;
         }
 
@@ -105,7 +100,7 @@ public class TelegramBotService implements SpringLongPollingBot,
         CallbackQuery callbackQuery = update.getCallbackQuery();
         String callbackData = callbackQuery.getData();
 
-        logger.info("User {} pressed {}", chatId, callbackData);
+        log.info("User {} pressed {}", chatId, callbackData);
 
         int menuId = callbackQuery.getMessage().getMessageId();
 
@@ -159,7 +154,7 @@ public class TelegramBotService implements SpringLongPollingBot,
 
     private void clearOrder(Long chatId, int menuId, SessionTracker session) {
         if (ChatState.ACTIVEORDER.equals(session.getState())) {
-            logger.info("User {} has active order. Trying to cancel.", chatId);
+            log.info("User {} has active order. Trying to cancel.", chatId);
             databaseService.cancelOrder(chatId)
                     .thenRun(() -> {
                         session.getOrder().clear();
@@ -170,10 +165,10 @@ public class TelegramBotService implements SpringLongPollingBot,
                                 false
                         );
                         redisSessionService.saveSession(chatId, session);
-                        logger.info("User {} canceled order.", chatId);
+                        log.info("User {} canceled order.", chatId);
                     })
                     .exceptionally(error -> {
-                        logger.error("Deleting order {} failed", chatId, error);
+                        log.error("Deleting order {} failed", chatId, error);
 
                         botAnswerService.createCancelOrder(
                                 chatId,
@@ -210,12 +205,12 @@ public class TelegramBotService implements SpringLongPollingBot,
 
         databaseService.sendOrder(orderRequest, chatId)
                 .thenAccept(response -> {
-                    logger.info("Order success for user {}", chatId);
+                    log.info("Order success for user {}", chatId);
 
                     session.setState(ChatState.ACTIVEORDER);
                     session.setUrl(response.url());
 
-                    logger.info("State for user {} is ACTIVEORDER", chatId);
+                    log.info("State for user {} is ACTIVEORDER", chatId);
 
                     redisSessionService.saveSession(chatId, session);
 
@@ -227,7 +222,7 @@ public class TelegramBotService implements SpringLongPollingBot,
                     );
                 })
                 .exceptionally(error -> {
-                    logger.error("Failed to send order", error);
+                    log.error("Failed to send order", error);
 
                     botAnswerService.createPaymentMenu(
                             chatId,
@@ -273,7 +268,7 @@ public class TelegramBotService implements SpringLongPollingBot,
         } else if (callbackData.startsWith("PRODUCT_")) {
             String productName = callbackData.substring("PRODUCT_".length());
 
-            logger.info("User {} choose {}", chatId, productName);
+            log.info("User {} choose {}", chatId, productName);
 
             session.getOrder().put(productName, 0);
             session.setLastProduct(productName);
@@ -310,14 +305,14 @@ public class TelegramBotService implements SpringLongPollingBot,
             );
         }
 
-        logger.info(
+        log.info(
                 "User {} choose {} with quantity {}",
                 chatId,
                 product,
                 quantity
         );
 
-        logger.info("User {} current order {}", chatId, session.getOrder());
+        log.info("User {} current order {}", chatId, session.getOrder());
 
         session.setState(ChatState.MENU);
     }
@@ -327,12 +322,12 @@ public class TelegramBotService implements SpringLongPollingBot,
 
         String text = update.getMessage().getText();
 
-        logger.info("User {} writes {}", chatId, text);
+        log.info("User {} writes {}", chatId, text);
 
         if (!ChatState.QUANTITY.equals(session.getState())) {
 
             if (text.equals("/report")) {
-                logger.info("User {} trying to get report", chatId);
+                log.info("User {} trying to get report", chatId);
                 botAnswerService.createReport(chatId, session.getMenuId());
             }
 

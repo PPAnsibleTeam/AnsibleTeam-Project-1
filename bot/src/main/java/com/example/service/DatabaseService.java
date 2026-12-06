@@ -1,20 +1,23 @@
 
 package com.example.service;
 
+import com.example.exception.AccessDeniedException;
+import com.example.exception.CreatingOrderException;
 import com.example.exception.DeletingOrderException;
 import com.example.request.OrderRequest;
 import com.example.response.*;
 import com.github.benmanes.caffeine.cache.Cache;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
 import java.util.concurrent.CompletableFuture;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class DatabaseService {
 
     private final WebClient client;
@@ -23,8 +26,6 @@ public class DatabaseService {
 
     private static final String CACHE_MENU = "MENU";
     private static final String CACHE_ADDRESS = "ADDRESS";
-
-    private final Logger logger = LoggerFactory.getLogger(DatabaseService.class);
 
     public CompletableFuture<MenuResponse> getCompletableFeatureMenu() {
         return getCachedData(
@@ -62,10 +63,10 @@ public class DatabaseService {
 
             future.whenComplete((response, error) -> {
                 if (error != null) {
-                    logger.error("{}", logMessage, error);
+                    log.error("{}", logMessage, error);
                     cache.asMap().remove(key, future);
                 } else {
-                    logger.info("{}", logMessage);
+                    log.info("{}", logMessage);
                 }
             });
 
@@ -79,37 +80,44 @@ public class DatabaseService {
                 .retrieve()
                 .onStatus(
                         status -> status.value() == 400,
-                        response -> response.createException()
-                                .map(error -> new DeletingOrderException(
-                                        "Order not found for chat id " + chatId
-                                ))
+                        response -> response.createException().map(error -> new DeletingOrderException())
                 )
                 .bodyToMono(Void.class)
                 .toFuture();
     }
 
-    public CompletableFuture<PaymentResponse> sendOrder(
-            OrderRequest orderRequest,
-            Long chatId
-    ) {
-        logger.info("chat_id={} order={}", chatId, orderRequest);
-
+    public CompletableFuture<PaymentResponse> sendOrder(OrderRequest orderRequest, Long chatId) {
         return client.post()
                 .uri("/orders?telegram_id={id}", chatId)
                 .bodyValue(orderRequest)
                 .retrieve()
+                .onStatus(
+                        status -> status.value() == 400,
+                        response -> response.createException().map(error -> new CreatingOrderException())
+                )
                 .bodyToMono(PaymentResponse.class)
                 .toFuture();
     }
 
     public CompletableFuture<OrdersResponse> getCompletableFeatureOrders(Long chatId) {
-        logger.info("User {} getting orders", chatId);
-
         return client.get()
                 .uri("/orders?telegram_id={id}", chatId)
                 .retrieve()
                 .bodyToMono(OrdersResponse.class)
-                .doOnError(error -> logger.warn("Cannot get orders", error))
+                .toFuture();
+    }
+
+    public CompletableFuture<ReportResponse> getCompletableFutureReport(Long chatId) {
+        log.info("User {} getting report", chatId);
+
+        return client.get()
+                .uri("/report?telegram_id={id}", chatId)
+                .retrieve()
+                .onStatus(
+                    status -> status.value() == 403,
+                    response -> Mono.error(new AccessDeniedException(chatId, "report"))
+                )
+                .bodyToMono(ReportResponse.class)
                 .toFuture();
     }
 }

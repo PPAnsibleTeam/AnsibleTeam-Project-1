@@ -1,13 +1,12 @@
 
 package com.example.service;
 
+import com.example.exception.AccessDeniedException;
 import com.example.formatter.KeyboardFormatter;
 import com.example.messages.ResponseMessage;
-import com.example.statehandler.ChatState;
 import com.example.statehandler.SessionTracker;
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
 import org.telegram.telegrambots.meta.api.methods.updatingmessages.DeleteMessage;
@@ -24,14 +23,13 @@ import java.util.function.Consumer;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class BotAnswerService {
 
     private final KeyboardFormatter formatter;
     private final TelegramClient telegramClient;
     private final DatabaseService databaseService;
     private final RedisSessionService redisSessionService;
-
-    private final Logger logger = LoggerFactory.getLogger(BotAnswerService.class);
 
     public Message createAndGetNewMain(Long chatId) throws TelegramApiException {
         SendMessage sendMessage = SendMessage.builder()
@@ -52,6 +50,15 @@ public class BotAnswerService {
         );
     }
 
+    public void createMain(Long chatId, int menuId, String message) {
+        editMessage(
+                chatId,
+                menuId,
+                message,
+                formatter.createMainKeyboard()
+        );
+    }
+
     public void createMenu(Long chatId, int menuId, Map<String, Integer> positions) {
         handleAsync(
                 databaseService.getCompletableFeatureMenu(),
@@ -62,7 +69,8 @@ public class BotAnswerService {
                                 .formatted(formatter.printCurrentOrder(positions)),
                         formatter.createMenuKeyboard(menu)
                 ),
-                "Cannot send menu"
+                chatId,
+                menuId
         );
     }
 
@@ -92,7 +100,8 @@ public class BotAnswerService {
                         message,
                         formatter.createRestaurantsKeyboard(restaurants)
                 ),
-                "Cannot send addresses"
+                chatId,
+                menuId
         );
     }
 
@@ -129,12 +138,7 @@ public class BotAnswerService {
         );
     }
 
-    public void createAddedPizzaMenu(
-            Long chatId,
-            int menuId,
-            int quantity,
-            SessionTracker session
-    ) {
+    public void createAddedPizzaMenu(Long chatId, int menuId, int quantity, SessionTracker session) {
         String message = ResponseMessage.ADDED_PIZZA_MESSAGE.getMessage()
                 .formatted(
                         session.getLastProduct().split("_")[0],
@@ -145,11 +149,7 @@ public class BotAnswerService {
         updatePizzaMenu(chatId, menuId, message);
     }
 
-    public void createDeletedPizzaMenu(
-            Long chatId,
-            int menuId,
-            SessionTracker session
-    ) {
+    public void createDeletedPizzaMenu(Long chatId, int menuId, SessionTracker session) {
         String message = ResponseMessage.DELETED_PIZZA_MESSAGE.getMessage()
                 .formatted(
                         session.getLastProduct().split("_")[0],
@@ -168,7 +168,9 @@ public class BotAnswerService {
                         message,
                         formatter.createMenuKeyboard(menu)
                 ),
-                "Cannot send menu"
+                chatId,
+                menuId
+
         );
     }
 
@@ -212,7 +214,8 @@ public class BotAnswerService {
                         formatter.printOrders(orders),
                         formatter.createMainKeyboard()
                 ),
-                "Cannot send orders"
+                chatId,
+                menuId
         );
     }
 
@@ -224,12 +227,16 @@ public class BotAnswerService {
         });
     }
 
-    private void editMessage(
-            Long chatId,
-            int menuId,
-            String text,
-            InlineKeyboardMarkup keyboard
-    ) {
+    public void createReport(Long chatId, int menuId) {
+        handleAsync(
+                databaseService.getCompletableFutureReport(chatId),
+                report -> editMessage(chatId, menuId, report.report(), formatter.createMainKeyboard()),
+                chatId,
+                menuId
+        );
+    }
+
+    private void editMessage(Long chatId, int menuId, String text, InlineKeyboardMarkup keyboard) {
         EditMessageText editMessage = EditMessageText.builder()
                 .chatId(chatId)
                 .messageId(menuId)
@@ -246,22 +253,25 @@ public class BotAnswerService {
         } catch (TelegramApiException e) {
             if (e.getMessage() != null &&
                     e.getMessage().contains("message is not modified")) {
-                logger.debug("Telegram message already contains requested content");
+                log.debug("Telegram message already contains requested content");
                 return;
             }
 
-            logger.error("Cannot edit Telegram message", e);
+            log.error("Cannot edit Telegram message", e);
         }
     }
 
-    private <T> void handleAsync(
-            CompletableFuture<T> future,
-            Consumer<T> action,
-            String errorMessage
-    ) {
+    private <T> void handleAsync(CompletableFuture<T> future, Consumer<T> action, Long chatId, int menuId) {
         future.thenAccept(action)
                 .exceptionally(error -> {
-                    logger.error(errorMessage, error);
+                    log.info("Error received {}", error.getMessage());
+                    Throwable cause = error.getCause();
+
+                    if (cause instanceof AccessDeniedException) {
+                        createMain(chatId, menuId, "Access denied.");
+                    } else {
+                        createMain(chatId, menuId, "Unknown problem.");
+                    }
                     return null;
                 });
     }

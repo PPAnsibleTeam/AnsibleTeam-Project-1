@@ -20,7 +20,7 @@ public enum ResponseMessage {
     ORDER_MESSAGE("Your order:\n%s"),
     ORDER_CANCEL_MESSAGE("Order cancelled."),
     ORDER_CANCEL_FAILED_MESSAGE("Cannot cancel order. Try again later"),
-    ACTIVEORDER("You have active order.\n You can cancel it or pay with using the url:\n%s");
+    ACTIVEORDER("You have active order.\nYou can cancel it or pay with using the url:\n%s");
 
     private final String message;
 

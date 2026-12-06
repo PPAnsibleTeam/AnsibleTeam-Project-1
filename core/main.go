@@ -48,17 +48,19 @@ func main() {
 	menuRepo := repository.NewMenuRepository(pools)
 	orderRepo := repository.NewOrderRepository(pools)
 	paymentRepo := repository.NewPaymentRepository(pools)
+	reportRepo := repository.NewReportRepository(pools)
 
 	addressService := service.NewAddressService(addressRepo)
 	menuService := service.NewMenuService(menuRepo)
 	orderService := service.NewOrderService(orderRepo, menuRepo, paymentClient)
 	paymentService := service.NewPaymentService(paymentRepo, botClient)
+	reportService := service.NewReportService(reportRepo)
 
 	r := router.New(
 		controller.NewMenuController(menuService),
 		controller.NewAddressController(addressService),
 		controller.NewOrderController(orderService),
-		controller.NewReportController(),
+		controller.NewReportController(reportService),
 		controller.NewPaymentController(paymentService),
 	)
 

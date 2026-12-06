@@ -1,27 +1,40 @@
 package controller
 
 import (
+	"errors"
+	"log/slog"
 	"net/http"
 
 	"fastorder/internal/dto"
+	"fastorder/internal/service"
 
 	"github.com/gin-gonic/gin"
 )
 
-type ReportController struct{}
+type ReportController struct {
+	service *service.ReportService
+}
 
-func NewReportController() *ReportController {
-	return &ReportController{}
+func NewReportController(svc *service.ReportService) *ReportController {
+	return &ReportController{service: svc}
 }
 
 func (rc *ReportController) Get(c *gin.Context) {
-	c.JSON(http.StatusOK, dto.ReportResponse{
-		Date: "2026-12-10",
-		AddressesStats: []dto.AddressStats{
-			{AddressID: 1, Address: "Kremlevskaya, 18", OrdersCount: 34, Revenue: 24500},
-			{AddressID: 2, Address: "Baumana, 7", OrdersCount: 21, Revenue: 15300},
-		},
-		TotalOrders:  55,
-		TotalRevenue: 39800,
-	})
+	telegramID, ok := telegramIDFromQuery(c)
+	if !ok {
+		return
+	}
+
+	report, err := rc.service.Get(c.Request.Context(), telegramID)
+	if errors.Is(err, service.ErrReportForbidden) {
+		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+		return
+	}
+	if err != nil {
+		slog.Error("get daily report", "telegram_id", telegramID, "error", err)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "internal server error"})
+		return
+	}
+
+	c.JSON(http.StatusOK, dto.ReportResponse{Report: report})
 }

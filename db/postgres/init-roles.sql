@@ -1,8 +1,10 @@
 \getenv migrator_pass MIGRATOR_PASSWORD
 \getenv bot_pass BOT_PASSWORD
+\getenv repl_pass REPLICATOR_PASSWORD
 
 create role migrator with login password :'migrator_pass';
 create role app_bot with login password :'bot_pass';
+create role replicator with replication login password :'repl_pass';
 
 create schema if not exists core authorization migrator;
 create schema if not exists bot authorization migrator;

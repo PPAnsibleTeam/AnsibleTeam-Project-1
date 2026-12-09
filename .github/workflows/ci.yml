@@ -80,8 +80,8 @@ jobs:
           path: bot/target/surefire-reports/
           if-no-files-found: warn
 
-  go:
-    name: Go core
+  go-build:
+    name: Go build
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -107,13 +107,26 @@ jobs:
         working-directory: core
         run: go vet ./...
 
-      - name: Test
-        working-directory: core
-        run: go test ./...
-
       - name: Build
         working-directory: core
         run: go build ./...
+
+  go-tests:
+    name: Go tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+
+      - name: Run tests
+        working-directory: core
+        run: go test ./...
 
   docker:
     name: Docker images

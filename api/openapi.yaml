@@ -421,7 +421,6 @@ components:
 
     CreateOrderRequest:
       type: object
-      additionalProperties: false
       required: [address_id, positions]
       properties:
         address_id:
@@ -436,7 +435,6 @@ components:
 
     CartItem:
       type: object
-      additionalProperties: false
       required: [position_id, quantity]
       properties:
         position_id:
@@ -509,7 +507,6 @@ components:
 
     PaymentWebhookRequest:
       type: object
-      additionalProperties: false
       required: [order_id, status]
       properties:
         order_id:
@@ -522,7 +519,6 @@ components:
 
     BillConfirmationRequest:
       type: object
-      additionalProperties: false
       required: [bill]
       properties:
         bill:
@@ -531,7 +527,6 @@ components:
 
     CreatePaymentRequest:
       type: object
-      additionalProperties: false
       required: [order_id, total]
       properties:
         order_id:

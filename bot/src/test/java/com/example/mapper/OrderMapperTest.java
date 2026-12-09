@@ -1,5 +1,6 @@
 package com.example.mapper;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.example.request.OrderRequest;
 import com.example.request.PositionRequest;
 import com.example.statehandler.SessionTracker;
@@ -30,5 +31,15 @@ class OrderMapperTest {
                 new PositionRequest(5, 2),
                 new PositionRequest(8, 1)
         );
+    }
+
+    @Test
+    void declaresApiContractJsonFieldNames() {
+        assertThat(OrderRequest.class.getRecordComponents())
+                .extracting(component -> component.getAccessor().getAnnotation(JsonProperty.class).value())
+                .containsExactly("address_id", "positions");
+        assertThat(PositionRequest.class.getRecordComponents())
+                .extracting(component -> component.getAccessor().getAnnotation(JsonProperty.class).value())
+                .containsExactly("position_id", "quantity");
     }
 }

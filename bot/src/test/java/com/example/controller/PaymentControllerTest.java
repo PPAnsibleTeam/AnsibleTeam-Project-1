@@ -66,10 +66,43 @@ class PaymentControllerTest {
     }
 
     @Test
+    void rejectsNonNumericTelegramId() throws Exception {
+        mockMvc.perform(post("/v1/confirm")
+                        .queryParam("telegram_id", "not-a-number")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bill\":\"Order #15 is paid\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(botAnswerService);
+    }
+
+    @Test
     void rejectsMissingRequestBody() throws Exception {
         mockMvc.perform(post("/v1/confirm")
                         .queryParam("telegram_id", "123456789")
                         .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(botAnswerService);
+    }
+
+    @Test
+    void rejectsMalformedRequestBody() throws Exception {
+        mockMvc.perform(post("/v1/confirm")
+                        .queryParam("telegram_id", "123456789")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(botAnswerService);
+    }
+
+    @Test
+    void rejectsMissingBill() throws Exception {
+        mockMvc.perform(post("/v1/confirm")
+                        .queryParam("telegram_id", "123456789")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(botAnswerService);

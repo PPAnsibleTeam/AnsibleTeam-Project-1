@@ -34,8 +34,8 @@ jobs:
       - name: Validate OpenAPI contract
         run: npx --yes @redocly/cli@2.84.0 lint api/openapi.yaml
 
-  java:
-    name: Java bot
+  java-build:
+    name: Java build
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -50,8 +50,35 @@ jobs:
           cache-dependency-path: bot/pom.xml
           problem-matcher: true
 
-      - name: Build and test bot
-        run: mvn --batch-mode --no-transfer-progress --file bot/pom.xml verify
+      - name: Build bot
+        run: mvn --batch-mode --no-transfer-progress --file bot/pom.xml --define maven.test.skip=true package
+
+  java-tests:
+    name: Java tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: bot/pom.xml
+          problem-matcher: true
+
+      - name: Run tests
+        run: mvn --batch-mode --no-transfer-progress --file bot/pom.xml test
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: java-test-reports
+          path: bot/target/surefire-reports/
+          if-no-files-found: warn
 
   go:
     name: Go core

@@ -17,7 +17,7 @@ services:
     volumes:
       - pgdata_master:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-fastorder}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app_bot -d $${POSTGRES_DB:-food_bot}"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -41,7 +41,7 @@ services:
     volumes:
       - pgdata_replica:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-fastorder}"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app_bot -d $${POSTGRES_DB:-food_bot}"]
       interval: 5s
       timeout: 3s
       retries: 10

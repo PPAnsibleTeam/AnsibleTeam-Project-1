@@ -136,6 +136,7 @@ jobs:
       POSTGRES_PASSWORD: ci_dummy_password
       MIGRATOR_PASSWORD: ci_dummy_password
       BOT_PASSWORD: ci_dummy_password
+      REPLICATOR_PASSWORD: ci_dummy_password
     steps:
       - name: Check out repository
         uses: actions/checkout@v7

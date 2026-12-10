@@ -1,4 +1,6 @@
 package com.example.response;
 
-public record ConfirmResponse(String bill) {
+import jakarta.validation.constraints.NotEmpty;
+
+public record ConfirmResponse(@NotEmpty String bill) {
 }

@@ -3,6 +3,8 @@ package com.example.controller;
 import com.example.response.ConfirmResponse;
 import com.example.service.BotAnswerService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +19,11 @@ public class PaymentController {
     private final BotAnswerService botAnswerService;
 
     @PostMapping("/confirm")
-    @ResponseStatus
-    public ResponseEntity<Void> confirmOrder(@RequestParam("telegram_id") Long telegramId, @RequestBody ConfirmResponse response, HttpServletRequest request) {
+    public ResponseEntity<Void> confirmOrder(
+            @RequestParam("telegram_id") @Positive Long telegramId,
+            @Valid @RequestBody ConfirmResponse response,
+            HttpServletRequest request
+    ) {
         log.info("Request {} with body {} received", request.getRequestURI(), response);
         try {
             botAnswerService.confirmOrder(telegramId, response.bill());

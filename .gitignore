@@ -26,3 +26,16 @@ Thumbs.db
 ehthumbs.db
 Icon?
 Desktop.ini
+
+# Local secrets
+.env
+!.env.example
+
+# Local chat export
+ChatExport_2026-11-30/
+
+#database
+pgdata/
+*.dump
+*.backup
+/.env

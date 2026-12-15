@@ -1,0 +1,147 @@
+name: fastorder
+
+services:
+  postgres-master:
+    build:
+      context: .
+      dockerfile: docker/postgres/Dockerfile
+    restart: unless-stopped
+    environment:
+      PG_ROLE: primary
+      POSTGRES_DB: ${POSTGRES_DB:-fastorder}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the environment or .env file}
+      MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?Set MIGRATOR_PASSWORD in the environment or .env file}
+      BOT_PASSWORD: ${BOT_PASSWORD:?Set BOT_PASSWORD in the environment or .env file}
+      REPLICATOR_PASSWORD: ${REPLICATOR_PASSWORD:?Set REPLICATOR_PASSWORD in the environment or .env file}
+    volumes:
+      - pgdata_master:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app_bot -d $${POSTGRES_DB:-food_bot}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres-replica:
+    build:
+      context: .
+      dockerfile: docker/postgres/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+    environment:
+      PG_ROLE: replica
+      POSTGRES_MASTER_HOST: postgres-master
+      REPLICATOR_USER: replicator
+      POSTGRES_DB: ${POSTGRES_DB:-fastorder}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the environment or .env file}
+      REPLICATOR_PASSWORD: ${REPLICATOR_PASSWORD:?Set REPLICATOR_PASSWORD in the environment or .env file}
+    volumes:
+      - pgdata_replica:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app_bot -d $${POSTGRES_DB:-food_bot}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  haproxy:
+    image: haproxy:3.0-alpine
+    restart: unless-stopped
+    volumes:
+      - ./haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "${POSTGRES_WRITE_PORT:-15432}:15432"
+      - "${POSTGRES_READ_PORT:-15433}:15433"
+    depends_on:
+      postgres-master:
+        condition: service_healthy
+      postgres-replica:
+        condition: service_healthy
+
+  db-migrate:
+    build:
+      context: .
+      dockerfile: docker/migrate/Dockerfile
+    restart: "no"
+    depends_on:
+      haproxy:
+        condition: service_started
+    environment:
+      PGHOST: haproxy
+      PGPORT: 15432
+      PGDATABASE: ${POSTGRES_DB:-fastorder}
+      PGUSER: migrator
+      PGPASSWORD: ${MIGRATOR_PASSWORD:?Set MIGRATOR_PASSWORD in the environment or .env file}
+    volumes:
+      - ./core/db:/dump
+
+  core:
+    build:
+      context: .
+      dockerfile: docker/core/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      haproxy:
+        condition: service_started
+      db-migrate:
+        condition: service_completed_successfully
+      payment-stub:
+        condition: service_healthy
+    environment:
+      CORE_WRITE_DSN: postgres://app_bot:${BOT_PASSWORD:?Set BOT_PASSWORD in the environment or .env file}@haproxy:15432/${POSTGRES_DB:-fastorder}?sslmode=disable
+      CORE_READ_DSN: postgres://app_bot:${BOT_PASSWORD:?Set BOT_PASSWORD in the environment or .env file}@haproxy:15433/${POSTGRES_DB:-fastorder}?sslmode=disable
+      CORE_PAYMENT_URL: http://payment-stub:8090
+      CORE_BOT_URL: http://bot:8080
+
+  payment-stub:
+    build:
+      context: .
+      dockerfile: docker/payment-stub/Dockerfile
+    restart: unless-stopped
+    environment:
+      PAYMENT_WEBHOOK_URL: http://core:8080/v1/payments/webhook
+      PAYMENT_DELAY_SEC: ${PAYMENT_DELAY_SEC:-15}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  bot:
+    build:
+      context: .
+      dockerfile: docker/bot/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - core
+      - redis
+    environment:
+      PIZZA_BOT_TOKEN: ${PIZZA_BOT_TOKEN}
+      CORE_SERVICE_URL: http://core:8080/v1
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+
+  redis:
+    image: redis:7-alpine
+    container_name: fastorder-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+
+  swagger-ui:
+    image: swaggerapi/swagger-ui:v5.36.0
+    ports:
+      - "8082:8080"
+    environment:
+      SWAGGER_JSON: /spec/openapi.yaml
+    volumes:
+      - ./api/openapi.yaml:/spec/openapi.yaml:ro
+
+volumes:
+  pgdata_master:
+  pgdata_replica:
+  redis_data:

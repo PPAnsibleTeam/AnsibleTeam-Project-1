@@ -1,0 +1,36 @@
+# Git
+.git/
+.gitignore
+
+# IDEs and editors
+.idea/
+.vscode/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# Documentation
+**/*.md
+
+# Build outputs
+**/target/
+**/*.class
+**/*.jar
+core/fastorder
+
+# Secrets
+.env
+.env.*
+**/.env
+**/.env.*
+**/secrets.yaml
+
+#Air
+core/.air.toml
+core/tmp/
+
+# Local exports
+ChatExport_*/

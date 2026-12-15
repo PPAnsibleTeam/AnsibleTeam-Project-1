@@ -1,0 +1,7 @@
+services:
+  core:
+    ports:
+      - "8081:8080"
+  payment-stub:
+    ports:
+      - "8091:8090"

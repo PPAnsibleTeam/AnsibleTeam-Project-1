@@ -1,0 +1,537 @@
+openapi: 3.1.0
+
+info:
+  title: API сервиса FastOrder
+  version: 0.2.0
+  license:
+    name: Учебный проект без лицензии
+  description: |
+    REST-контракт взаимодействия Telegram-бота, основного Go-сервиса и
+    заглушки платёжного сервиса.
+
+    Денежные значения передаются в целых рублях. В операциях, связанных с
+    пользователем, он определяется по обязательному query-параметру `telegram_id`.
+  x-contract-status: proposed
+
+servers:
+  - url: http://localhost:8081
+    description: Go-сервис с хоста
+  - url: http://core:8080
+    description: Go-сервис внутри сети Docker Compose
+
+security: []
+
+tags:
+  - name: System
+    description: Проверка состояния Go-сервиса
+  - name: Menu
+    description: Меню пицц, доступных для заказа
+  - name: Addresses
+    description: Адреса пиццерий для самовывоза
+  - name: Orders
+    description: Создание, история и отмена заказов
+  - name: Reports
+    description: Дневные отчёты для управляющего
+  - name: Payments
+    description: Уведомления об оплате, принимаемые Go-сервисом
+  - name: Bot callbacks
+    description: Внутренний callback сервиса Telegram-бота
+  - name: Payment stub
+    description: Внутренняя регистрация имитированной оплаты
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      summary: Проверить состояние Go-сервиса
+      operationId: getHealth
+      responses:
+        "200":
+          description: Go-сервис готов принимать запросы
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+              example:
+                status: ok
+
+  /v1/menu:
+    get:
+      tags: [Menu]
+      summary: Получить меню пицц
+      operationId: getMenu
+      responses:
+        "200":
+          description: Позиции меню
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MenuResponse"
+              example:
+                positions:
+                  - id: 1
+                    name: Margherita
+                    price: 549
+                  - id: 2
+                    name: Pepperoni
+                    price: 649
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /v1/addresses:
+    get:
+      tags: [Addresses]
+      summary: Получить адреса пиццерий
+      operationId: getAddresses
+      responses:
+        "200":
+          description: Адреса пиццерий
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AddressesResponse"
+              example:
+                addresses:
+                  - id: 1
+                    address: Kremlevskaya St, 18
+                  - id: 2
+                    address: Baumana St, 44
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /v1/orders:
+    post:
+      tags: [Orders]
+      summary: Создать заказ и получить ссылку на оплату
+      description: |
+        При первом заказе создаёт пользователя, если его Telegram-аккаунт ещё
+        не зарегистрирован. Цены загружаются Go-сервисом из меню и не
+        принимаются от клиента.
+      operationId: createOrder
+      parameters:
+        - $ref: "#/components/parameters/TelegramId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrderRequest"
+            example:
+              address_id: 1
+              positions:
+                - position_id: 1
+                  quantity: 2
+                - position_id: 2
+                  quantity: 1
+      responses:
+        "201":
+          description: Заказ создан и ожидает оплаты
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateOrderResponse"
+              example:
+                order_id: 777
+                status: link_ready
+                total: 1747
+                payment_url: http://payment-stub:8090/pay/777
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    get:
+      tags: [Orders]
+      summary: Получить до пяти последних оплаченных заказов
+      operationId: getOrders
+      parameters:
+        - $ref: "#/components/parameters/TelegramId"
+      responses:
+        "200":
+          description: Оплаченные заказы пользователя, начиная с последнего
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrdersResponse"
+              example:
+                orders:
+                  - order_id: 777
+                    status: completed
+                    created_at: "2026-12-09T12:34:56Z"
+                    address: Kremlevskaya St, 18
+                    total: 1747
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    delete:
+      tags: [Orders]
+      summary: Отменить последний неоплаченный заказ пользователя
+      description: Отменяет последний заказ в статусе `link_ready`.
+      operationId: cancelOrder
+      parameters:
+        - $ref: "#/components/parameters/TelegramId"
+      responses:
+        "204":
+          description: Заказ отменён
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NoUnpaidOrder"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /v1/report:
+    get:
+      tags: [Reports]
+      summary: Получить дневной отчёт по всем пиццериям
+      description: Доступно только Telegram-пользователю с ролью `admin`.
+      operationId: getDailyReport
+      parameters:
+        - $ref: "#/components/parameters/TelegramId"
+      responses:
+        "200":
+          description: Сформированный текстовый отчёт за текущий день
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportResponse"
+              example:
+                report: |-
+                  Report for 09.12.2026
+
+                  Total orders: 55
+                  Total revenue: 3 980 000 RUB
+
+                  By pizzeria
+                  1. Kremlevskaya St, 18
+                     Orders: 34
+                     Revenue: 2 450 000 RUB
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /v1/payments/webhook:
+    post:
+      tags: [Payments]
+      summary: Принять уведомление об успешной оплате
+      description: |
+        Внутренний callback от заглушки платёжного сервиса. Повторное
+        уведомление для заказа, который уже не находится в статусе
+        `link_ready`, также возвращает `204`.
+      operationId: acceptPaymentWebhook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentWebhookRequest"
+            example:
+              order_id: 777
+              status: succeeded
+      responses:
+        "204":
+          description: Уведомление принято
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /v1/confirm:
+    post:
+      tags: [Bot callbacks]
+      summary: Отправить чек оплаченного заказа пользователю Telegram
+      operationId: confirmOrder
+      servers:
+        - url: http://bot:8080
+          description: Сервис бота внутри сети Docker Compose
+      parameters:
+        - $ref: "#/components/parameters/TelegramId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BillConfirmationRequest"
+            example:
+              bill: |-
+                Order #777 is paid!
+                Show this message at the pizzeria
+
+                1. Margherita × 2 — 1098 RUB
+                2. Pepperoni × 1 — 649 RUB
+
+                Total: 1747 RUB
+      responses:
+        "200":
+          description: Чек принят и отправлен пользователю Telegram
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /payments:
+    post:
+      tags: [Payment stub]
+      summary: Зарегистрировать заказ для имитации оплаты
+      operationId: createPayment
+      servers:
+        - url: http://payment-stub:8090
+          description: Заглушка платёжного сервиса внутри сети Docker Compose
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentRequest"
+            example:
+              order_id: 777
+              total: 1747
+      responses:
+        "202":
+          description: Имитация оплаты запланирована
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+components:
+  parameters:
+    TelegramId:
+      name: telegram_id
+      in: query
+      required: true
+      description: Идентификатор пользователя Telegram для аутентификации и проверки доступа
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 123456789
+
+  responses:
+    BadRequest:
+      description: Запрос не прошёл валидацию
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error: invalid request
+
+    Forbidden:
+      description: У пользователя нет необходимой роли
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error: report access denied
+
+    NoUnpaidOrder:
+      description: У пользователя нет неоплаченного заказа для отмены
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error: no order to cancel
+
+    InternalServerError:
+      description: Внутренняя ошибка сервиса или базы данных
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error: internal server error
+
+  schemas:
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+
+    Money:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Сумма в целых рублях
+      examples: [549]
+
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+          minLength: 1
+
+    MenuResponse:
+      type: object
+      additionalProperties: false
+      required: [positions]
+      properties:
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/MenuPosition"
+
+    MenuPosition:
+      type: object
+      additionalProperties: false
+      required: [id, name, price]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        name:
+          type: string
+          minLength: 1
+        price:
+          $ref: "#/components/schemas/Money"
+
+    AddressesResponse:
+      type: object
+      additionalProperties: false
+      required: [addresses]
+      properties:
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Address"
+
+    Address:
+      type: object
+      additionalProperties: false
+      required: [id, address]
+      properties:
+        id:
+          type: integer
+          format: int64
+          minimum: 1
+        address:
+          type: string
+          minLength: 1
+
+    CreateOrderRequest:
+      type: object
+      required: [address_id, positions]
+      properties:
+        address_id:
+          type: integer
+          format: int64
+          minimum: 1
+        positions:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/CartItem"
+
+    CartItem:
+      type: object
+      required: [position_id, quantity]
+      properties:
+        position_id:
+          type: integer
+          format: int64
+          minimum: 1
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 20
+
+    CreateOrderResponse:
+      type: object
+      additionalProperties: false
+      required: [order_id, status, total, payment_url]
+      properties:
+        order_id:
+          type: integer
+          format: int64
+          minimum: 1
+        status:
+          type: string
+          const: link_ready
+        total:
+          $ref: "#/components/schemas/Money"
+        payment_url:
+          type: string
+          format: uri
+
+    OrdersResponse:
+      type: object
+      additionalProperties: false
+      required: [orders]
+      properties:
+        orders:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/CompletedOrder"
+
+    CompletedOrder:
+      type: object
+      additionalProperties: false
+      required: [order_id, status, created_at, address, total]
+      properties:
+        order_id:
+          type: integer
+          format: int64
+          minimum: 1
+        status:
+          type: string
+          const: completed
+        created_at:
+          type: string
+          format: date-time
+        address:
+          type: string
+          minLength: 1
+        total:
+          $ref: "#/components/schemas/Money"
+
+    ReportResponse:
+      type: object
+      additionalProperties: false
+      required: [report]
+      properties:
+        report:
+          type: string
+          minLength: 1
+
+    PaymentWebhookRequest:
+      type: object
+      required: [order_id, status]
+      properties:
+        order_id:
+          type: integer
+          format: int64
+          minimum: 1
+        status:
+          type: string
+          const: succeeded
+
+    BillConfirmationRequest:
+      type: object
+      required: [bill]
+      properties:
+        bill:
+          type: string
+          minLength: 1
+
+    CreatePaymentRequest:
+      type: object
+      required: [order_id, total]
+      properties:
+        order_id:
+          type: integer
+          format: int64
+          minimum: 1
+        total:
+          $ref: "#/components/schemas/Money"

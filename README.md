@@ -1,45 +1,88 @@
 # FastOrder
 
-## Запуск проекта
+Учебный проект для заказа пиццы на самовывоз через Telegram.
+В боте можно выбрать пиццерию, собрать заказ и получить чек после того, как заглушка оплаты подтвердит платеж
 
-Для запуска необходимы Docker и Docker Compose.
+![Чек заказа в Telegram-боте FastOrder](assets/order-bill.png)
 
-Создайте локальный файл с переменными окружения:
+## Стек
+
+**Telegram-бот (`bot`):** Java, Spring Boot, TelegramBots, Redis.<br>
+**Сервис заказов (`core`):** Go, Gin, pgx, sqlc.<br>
+**Заглушка оплаты (`payment-stub`):** Go, net/http.<br>
+**СУБД:** PostgreSQL.<br>
+**Инфраструктура:** Docker Compose.<br>
+**Документация API:** OpenAPI, Swagger UI.
+
+## Функционал
+
+**Покупатель** может:
+
+- выбрать пиццерию и посмотреть меню с ценами;
+- собрать корзину и оформить заказ на самовывоз;
+- отменить последний неоплаченный заказ;
+- получить чек в Telegram после подтверждения оплаты;
+- посмотреть пять последних оплаченных заказов.
+
+**Управляющий** может получить дневной отчет по команде `/report`.
+В отчете указаны количество заказов и выручка по каждой пиццерии, а также итоги по сети.
+
+## Быстрый старт
+
+Для запуска понадобятся Docker с Docker Compose и токен Telegram-бота, полученный у [BotFather](https://t.me/BotFather).
+
+#### 1. Настройка переменных окружения
+
+В корне проекта скопируйте `.env.example` в `.env`:
 
 ```bash
-cp .env .env
+cp .env.example .env
 ```
 
-Откройте `.env` и замените значение-заглушку на токен Telegram-бота, полученный
-у [BotFather](https://t.me/BotFather):
+Подставьте токен от BotFather и задайте пароли PostgreSQL
 
 ```dotenv
-PIZZA_BOT_TOKEN=replace-with-a-real-token
+# Токен Telegram-бота
+PIZZA_BOT_TOKEN=replace-with-your-bot-token
+
+# Настройки PostgreSQL
+POSTGRES_DB=food_bot
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=replace-with-your-postgres-password
+
+# Пароли ролей PostgreSQL для миграций, репликации и core
+MIGRATOR_PASSWORD=replace-with-your-migrator-password
+REPLICATOR_PASSWORD=replace-with-your-replicator-password
+BOT_PASSWORD=replace-with-your-app-bot-password
+
+# Задержка подтверждения оплаты в секундах
+PAYMENT_DELAY_SEC=15
 ```
 
-Соберите и запустите проект:
+#### 2. Запуск
 
 ```bash
-docker compose up -d --build
+make build
+make up
 ```
 
-После запуска доступны:
+> **Примечание:** если Make не установлен, выполните `docker compose up -d --build`
 
-- Core API: <http://localhost:8081>;
-- проверка состояния: <http://localhost:8081/health>;
-- Swagger UI: <http://localhost:8082>;
-- Telegram-бот: [@PPPPPizzaBot](https://t.me/PPPPPizzaBot).
+После запуска откройте своего бота в Telegram и отправьте `/start`
 
-Посмотреть логи:
+## Команды Make
 
-```bash
-docker compose logs -f
-```
+Команды выполняются из корня репозитория.
 
-Остановить проект:
+| Команда          | Что делает                                        |
+|------------------|---------------------------------------------------|
+| `make logs`      | Показывает логи всех сервисов                     |
+| `make down`      | Останавливает сервисы, сохраняя данные PostgreSQL |
+| `make logs-core` | Показывает логи сервиса заказов                   |
+| `make up-core`   | Пересобирает и запускает сервис заказов           |
 
-```bash
-docker compose down
-```
+Полный список в [Makefile](Makefile)
 
-Файл `.env` содержит секретный токен и не должен добавляться в Git.
+## Лицензия
+
+Проект распространяется по лицензии [MIT](LICENSE)

@@ -1,2 +1,9 @@
 /dump/
 __pycache__/
+
+# Из каждой серии в Git попадают только итоги, без исходных данных
+/results/*/*
+!/results/*/report.md
+!/results/*/runs.csv
+!/results/*/comparison.csv
+!/results/*/*.png

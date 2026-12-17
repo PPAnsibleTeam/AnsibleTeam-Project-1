@@ -53,6 +53,8 @@ WARMUP_DURATION_SEC=30 RUN_DURATION_SEC=60 load-tests/scripts/run-series.sh --fu
 
 После `--smoke` есть только `pilot/`, `run-info.txt` и `host.txt`.
 
+В Git попадают только `report.md`, `runs.csv`, `comparison.csv` и графики. Остальное игнорируется и хранится локально, поэтому ссылки из отчёта на папки замеров работают только там, где шёл тест.
+
 Внутри папки замера:
 
 | Файл | Что внутри | Откуда |

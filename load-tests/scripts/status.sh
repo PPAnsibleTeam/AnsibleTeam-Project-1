@@ -2,6 +2,10 @@
 set -euo pipefail
 result=${1:?Usage: load-tests/scripts/status.sh RESULTS_DIR}
 if [[ ! -d "$result" ]]; then echo "Results directory not found: $result" >&2; exit 2; fi
+if [[ ! -f "$result/selection.txt" ]]; then
+  echo 'Замеры ещё не начались: подбор частот (pilot) не завершён.' >&2
+  exit 2
+fi
 IFS=, read -r -a rates <<< "$(sed -n 's/^rates=//p' "$result/selection.txt")"
 if [[ "${#rates[@]}" != 3 ]]; then echo 'Rate selection is not ready yet.' >&2; exit 2; fi
 done_count=0

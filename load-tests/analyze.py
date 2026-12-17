@@ -156,20 +156,6 @@ def main():
     grouped['sources'] = grouped.apply(
         lambda r: '; '.join(runs[(runs.rate == r.rate) & (runs['mode'] == r['mode'])].source), axis=1)
     grouped.to_csv(root / 'comparison.csv', index=False)
-    with (root / 'comparison.md').open('w') as f:
-        f.write('# Сравнение режимов\n\nМедиана [min–max] по трём повторам. CPU указан в процентах одного ядра Docker.\n\n')
-        cols = ['rate', 'mode'] + keys
-        f.write('| ' + ' | '.join(cols) + ' | Сырые файлы |\n')
-        f.write('|' + '|'.join(['---'] * (len(cols)+1)) + '|\n')
-        for _, row in grouped.iterrows():
-            cells = [str(int(row.rate)), row['mode']]
-            cells += [f"{row[f'{key}_median']:.2f} [{row[f'{key}_min']:.2f}–{row[f'{key}_max']:.2f}]" for key in keys]
-            sources = runs[(runs.rate == row.rate) & (runs['mode'] == row['mode'])].source
-            links = ', '.join(
-                f'[{i+1} k6]({Path(s) / "samples.csv"}), '
-                f'[{i+1} CPU]({Path(s) / "container-stats.csv"})'
-                for i, s in enumerate(sources))
-            f.write('| ' + ' | '.join(cells + [links]) + ' |\n')
     plot_pair(grouped, 'history_p95_ms', 'p95 истории, мс', root / 'history-p95.png')
     plot_pair(grouped, 'create_p95_ms', 'p95 создания заказа, мс', root / 'create-p95.png')
     center = sorted(runs.rate.unique())[len(runs.rate.unique()) // 2]

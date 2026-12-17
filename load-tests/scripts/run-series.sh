@@ -184,5 +184,4 @@ docker run --rm --user "$(id -u):$(id -g)" -e MPLCONFIGDIR=/tmp/matplotlib \
   -v "$root/load-tests:/work:ro" -v "$result:/results" \
   "$(cat "$result/analysis-image.txt")" /results > "$result/analysis.log" 2>&1
 python3 load-tests/render-report.py "$result" "$result/report.md"
-python3 load-tests/render-report.py "$result" "$root/docs/testing/load-report.md"
 echo "$result"

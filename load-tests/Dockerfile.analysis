@@ -1,0 +1,4 @@
+FROM python:3.13-slim
+RUN pip install --no-cache-dir pandas==2.2.3 matplotlib==3.10.0
+WORKDIR /work
+ENTRYPOINT ["python", "/work/analyze.py"]

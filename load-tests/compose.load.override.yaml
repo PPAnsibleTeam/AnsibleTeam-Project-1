@@ -1,0 +1,23 @@
+services:
+  postgres-master:
+    cpus: 2.0
+    mem_limit: 2g
+  postgres-replica:
+    cpus: 2.0
+    mem_limit: 2g
+  haproxy:
+    cpus: 1.0
+    mem_limit: 512m
+    volumes:
+      - ./load-tests/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+  core:
+    cpus: 2.0
+    mem_limit: 1g
+    environment:
+      CORE_READ_DSN: postgres://app_bot:${BOT_PASSWORD:?Set BOT_PASSWORD}@haproxy:${LOAD_READ_PORT:-15433}/${POSTGRES_DB:-fastorder}?sslmode=disable
+  payment-stub:
+    environment:
+      PAYMENT_DELAY_SEC: 86400
+  db-migrate:
+    volumes:
+      - ./load-tests/dump:/dump

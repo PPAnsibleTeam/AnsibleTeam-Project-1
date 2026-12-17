@@ -11,7 +11,7 @@
 **Сервис заказов (`core`):** Go, Gin, pgx, sqlc.<br>
 **Заглушка оплаты (`payment-stub`):** Go, net/http.<br>
 **СУБД:** PostgreSQL.<br>
-**Инфраструктура:** Docker Compose, HAProxy.<br>
+**Инфраструктура:** Docker Compose.<br>
 **Документация API:** OpenAPI, Swagger UI.
 
 ## Функционал
